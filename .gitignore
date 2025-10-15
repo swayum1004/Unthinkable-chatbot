@@ -1,0 +1,7 @@
+# Dependencies
+/n8n-chatbot/node_modules
+/n8n-chatbot/dist
+
+# IDE and OS files
+.vscode
+.DS_Store

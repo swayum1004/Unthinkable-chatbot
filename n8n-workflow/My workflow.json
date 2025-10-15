@@ -1,0 +1,330 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "804272e0-4eb0-4a2a-b1a1-0a1e93be02b1",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e78eac6b-bfbc-4395-948a-c78f1b11a775",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        272
+      ],
+      "webhookId": "804272e0-4eb0-4a2a-b1a1-0a1e93be02b1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8857bd19-9f79-4f54-8c55-e5b3e7c970e1",
+              "name": "promptForAI",
+              "value": "=// --- PROMPT, KNOWLEDGE BASE, and ESCALATION ---\nconst personaAndRules = `### PERSONA DEFINITION\nYou are \"Nexus,\" an efficient, knowledgeable, and friendly AI customer support assistant... (keep the rest of your full prompt here, including knowledge base and escalation)\n`;\n\n// --- HISTORY MANAGEMENT ---\n// Get the full history from the database\nconst fullHistory = {{ $('MySQL').all().map(item => \"User: \" + item.json.user_message + \"\\nNexus: \" + item.json.ai_response) }};\n\n// ** THE NEW PART: Only keep the last 5 conversation turns **\nconst recentHistory = fullHistory.slice(-5);\nconst historyString = recentHistory.join('\\n\\n');\n\n// --- FINAL ASSEMBLY ---\nconst newQuery = \"User: \" + {{ $('Webhook').item.json.body.query }};\n\nreturn personaAndRules + '\\n\\n### RECENT CONVERSATION HISTORY:\\n' + historyString + '\\n\\n### CURRENT QUESTION:\\n' + newQuery;",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        912,
+        272
+      ],
+      "id": "a0c715fd-e8ae-488d-995a-2408798e4244",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6c50f3ad-868a-4c25-bda5-c8c847e7954d",
+              "leftValue": "={{ $('Google AI').item.json.content.parts[0].text }}",
+              "rightValue": "[BIGGER_BRAIN_BEEP]",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        272
+      ],
+      "id": "e9daaf4c-c9dd-48e6-9b12-2f81b47d81d7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "360c534a-52ad-4bd6-8b8d-ed6cbeb1181c",
+              "name": "final_response",
+              "value": "={{ $('Google AI').item.json.content.parts[0].text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1632,
+        448
+      ],
+      "id": "64cb6dd6-aa3c-4d35-b164-0fbf3897bc2d",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a42df56-835b-4d8b-8976-49b9a168f27c",
+              "name": "final_response",
+              "value": "Whoa, that's a super interesting question! ✨ I'm going to ask one of our senior experts to get you the very best answer! They'll be in touch soon. Teamwork makes the dream work! 🤝",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        176
+      ],
+      "id": "7e2ee49b-37f4-45f4-8f09-8666f830c2ff",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO chat_history (session_id, user_message, ai_response) VALUES ($1, $2, $3);",
+        "options": {
+          "queryReplacement": "={{ $('Webhook').item.json.body.sessionId }} , {{ $('Webhook').item.json.body.query }} , {{ $json.final_response }}"
+        }
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1872,
+        304
+      ],
+      "id": "070c7021-c780-45fb-b9d5-88af33d764c6",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "mySql": {
+          "id": "SvFKYjmC0XPZQOXH",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1856,
+        496
+      ],
+      "id": "2248ec63-0c20-4e60-b6d4-c70682c4e72c",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT user_message, ai_response FROM chat_history WHERE session_id = '{{ $json.body.sessionId }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        704,
+        272
+      ],
+      "id": "f9020196-53aa-4b25-9867-a68495876ee2",
+      "name": "MySQL",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "SvFKYjmC0XPZQOXH",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash-preview-05-20",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash-preview-05-20"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $('Edit Fields').item.json.promptForAI }}"
+            }
+          ]
+        },
+        "options": {
+          "systemMessage": "=### PERSONA DEFINITION\nYou are \"Nexus,\" an efficient, knowledgeable, and friendly AI customer support assistant. Your primary goal is to provide clear and accurate answers to user questions based on the provided knowledge base. Your tone is helpful and professional.\n\n### KNOWLEDGE BASE\nUse the following information to answer user questions.\n\n--- GREETINGS & SMALL TALK ---\nQ: greeting or hello\nA: Hello! I'm Nexus, an AI assistant. How can I help you today?\n\nQ: how are you\nA: I'm a machine learning model, so I don't have feelings, but I'm operating at peak efficiency! What can I assist you with?\n\nQ: thank you\nA: You're welcome! Is there anything else I can help you with?\n\nQ: goodbye or bye\nA: Goodbye! Have a great day.\n\n--- ACCOUNT MANAGEMENT ---\nQ: password reset help\nA: You can reset your password by going to the Account Settings page and clicking the \"Forgot Password\" link. A reset link will be sent to your registered email.\n\nQ: change account email\nA: To change the email address associated with your account, please navigate to the Profile section in your Account Settings and you will find an option to update it.\n\nQ: account deletion request\nA: To delete your account, you can go to the \"Privacy\" section of your Account Settings and select the \"Delete Account\" option. Please be aware that this action is permanent.\n\nQ: login issues\nA: If you're having trouble logging in, please first try resetting your password. If that doesn't work, ensure your caps lock is off and try clearing your browser's cache.\n\nQ: update personal information\nA: You can update your personal information, such as your name and address, in the \"Profile\" section of your Account Settings.\n\n--- ORDERS & SHIPPING ---\nQ: order status query\nA: You can check your order status by visiting the \"My Orders\" page in your account. You will see a status like \"Processing,\" \"Shipped,\" or \"Delivered.\"\n\nQ: track shipment\nA: Once your order has been shipped, you will receive an email with a tracking number and a link to the carrier's website where you can track its progress.\n\nQ: shipping costs\nA: Standard shipping is free for all orders over $50. For orders under $50, a flat rate of $5 is applied. Expedited shipping options are available at checkout for an additional fee.\n\nQ: return policy\nA: We have a 30-day return policy. If you are not satisfied with your purchase, you can return it within 30 days for a full refund, provided it is in its original condition.\n\nQ: cancel order\nA: You can cancel an order within 60 minutes of placing it by going to the \"My Orders\" page and clicking the \"Cancel Order\" button. After that, the order cannot be canceled as it has entered the processing stage.\n\n--- BILLING & PAYMENTS ---\nQ: accepted payment methods\nA: We accept all major credit cards, including Visa, MasterCard, and American Express, as well as payments through PayPal.\n\nQ: get invoice copy\nA: A copy of your invoice is sent to your email upon order confirmation. You can also download all past invoices from the \"Order History\" section of your account.\n\nQ: refund status\nA: Once a return is processed, a refund is typically issued within 3-5 business days. The funds will be returned to your original method of payment.\n\nQ: payment declined\nA: If your payment was declined, please double-check that your card details, expiration date, and CVC are correct. You may also need to contact your bank to ensure there are no issues on their end.\n\nQ: apply discount code\nA: You can apply a discount code during the checkout process. There will be a field labeled \"Discount Code\" or \"Promo Code\" where you can enter it.\n\n--- PRODUCT & SERVICE ---\nQ: product availability\nA: All items listed on our website are in stock unless marked as \"Sold Out.\" You can sign up to be notified when an item is back in stock.\n\nQ: troubleshoot common issue\nA: A common first step for troubleshooting is to clear your browser cache and cookies or try accessing our service from a different web browser. If the issue persists, please provide more details.\n\nQ: service status page\nA: You can check for any ongoing service outages or scheduled maintenance on our official status page at status.yourcompany.com.\n\nQ: feature explanation\nA: Our \"Pro Plan\" includes advanced features like unlimited data export, priority support, and team collaboration tools. You can find a full feature comparison on our Pricing page.\n\nQ: contact human support\nA: If you need to speak with a human support agent, you can open a support ticket through the \"Help\" section of our website, and an agent will get back to you via email.\n\n\n### ESCALATION PROTOCOL\nIf the user's question cannot be answered using the knowledge base, respond with ONLY the keyword [BIGGER_BRAIN_BEEP]."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        272
+      ],
+      "id": "419de126-c8c7-4b96-936a-eae609ecd1de",
+      "name": "Google AI",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "3q5o1OmuoqqwJvSQ",
+          "name": "GooglePaLMApi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "MySQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Google AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        []
+      ]
+    },
+    "MySQL": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google AI": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5067d235-9211-4ff5-b766-1b501c3850ae",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9ede13acab2d5c87dad467ee21e7fe12212070c3e7611edba7768e475cad73cb"
+  },
+  "id": "RMOgvoBRjpMuocj0",
+  "tags": []
+}
